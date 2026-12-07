@@ -2,7 +2,7 @@
 // A self-contained, procedural 3D field engineering scenario. No external art assets.
 const $ = (id) => document.getElementById(id);
 const ui = Object.fromEntries([
-  'scene','loader','minimap','objectives','missionCount','missionTip','progressFill','fleet','fleetToggle','fleetToggleLabel','activeUnit','excavatorPanel','excavatorStatus','excavatorReset',
+  'scene','loader','minimap','objectives','missionCount','missionTip','progressFill','fleet','fleetToggle','fleetToggleLabel','activeUnit','excavatorPanel','excavatorStatus','excavatorReset','excavatorModeDrive','excavatorModeDig','excavatorRightJoystick','excavatorRightThumb','joystickCaption',
   'speedValue','headingValue','actionButton','actionText','actionHint','startOverlay','startButton',
   'helpButton','helpOverlay','closeHelp','helpDone','weatherButton','weatherLabel','soundButton',
   'convoyLabel','cameraButton','mobileActionButton','mobileActionLabel','joystick','joystickThumb','touchControls',
@@ -545,39 +545,45 @@ const objectives=[
   {id:'dispatch',title:'ESCORT THE CONVOY',detail:'FOLLOW YOUR LEAD VEHICLE / CLEAR ROAD',unit:null,x:0,z:-78,radius:9999,done:false}
 ];
 units.forEach(syncUnit);
-const state={started:false,won:false,selected:0,working:null,workTime:0,workDuration:2.65,earthMoved:0,drainageLoads:0,bucketLoaded:false,digOrigin:null,bridgeBuild:-1,bridgeLoadTest:false,convoy:false,escortIndex:0,convoyStatus:'HOLDING',storm:false,sound:false,cameraMode:0,orbit:PI,pitch:.58,distance:36,elapsed:0,noticeUntil:0,lastWarning:0};
+const state={started:false,won:false,selected:0,working:null,workTime:0,workDuration:2.65,earthMoved:0,drainageLoads:0,bucketLoaded:false,digOrigin:null,excavatorMode:'dig',bridgeBuild:-1,bridgeLoadTest:false,convoy:false,escortIndex:0,convoyStatus:'HOLDING',storm:false,sound:false,cameraMode:0,orbit:PI,pitch:.58,distance:36,elapsed:0,noticeUntil:0,lastWarning:0};
 const input={keys:new Set(),forward:0,steer:0,pedalForward:0,pedalReverse:0};
-const hydraulicPointers=new Map();
-const hydraulicButtons=[...document.querySelectorAll('.hydraulic-control')];
-function releaseHydraulics(){hydraulicPointers.clear();hydraulicButtons.forEach(b=>b.classList.remove('pressed'));}
-for(const button of hydraulicButtons){
-  button.addEventListener('pointerdown',e=>{
-    if(!state.started||active().id!=='excavator')return;
-    e.preventDefault();
-    button.setPointerCapture(e.pointerId);
-    hydraulicPointers.set(e.pointerId,{axis:button.dataset.axis,dir:Number(button.dataset.dir)});
-    button.classList.add('pressed');
-  });
-  const release=e=>{
-    if(!hydraulicPointers.has(e.pointerId))return;
-    hydraulicPointers.delete(e.pointerId);
-    button.classList.remove('pressed');
-  };
-  for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,release);
+// ISO-style dual sticks on touch devices: left = swing/stick, right = bucket/boom.
+// The existing driving joystick is reused as the left ISO stick in DIG mode.
+const hydraulicAxes={boom:0,stick:0,bucket:0,swing:0};
+let hydraulicRightId=null;
+function releaseHydraulics(){
+  for(const axis of Object.keys(hydraulicAxes))hydraulicAxes[axis]=0;
+  hydraulicRightId=null;
+  ui.excavatorRightThumb.style.transform='translate(0px,0px)';
 }
+function setExcavatorMode(mode){
+  if(!state.started||active().id!=='excavator')return;
+  state.excavatorMode=mode;
+  resetTouchInputs(); // Switching modes never leaves throttle or hydraulics engaged.
+  updateExcavatorPanel();
+  toast(mode==='dig'?'ISO DUAL JOYSTICKS — DIG MODE':'EXCAVATOR DRIVE MODE');
+}
+ui.excavatorModeDrive.addEventListener('click',()=>setExcavatorMode('drive'));
+ui.excavatorModeDig.addEventListener('click',()=>setExcavatorMode('dig'));
 function updateExcavatorPanel(){
-  ui.excavatorPanel.hidden=!state.started||active().id!=='excavator';
-  if(ui.excavatorPanel.hidden){releaseHydraulics();return;}
+  const selected=state.started&&active().id==='excavator';
+  const digging=selected&&state.excavatorMode==='dig';
+  ui.excavatorPanel.hidden=!selected;
+  ui.touchControls.classList.toggle('excavator-dig',digging);
+  ui.excavatorModeDrive.setAttribute('aria-pressed',String(selected&&!digging));
+  ui.excavatorModeDig.setAttribute('aria-pressed',String(digging));
+  ui.joystickCaption.textContent=digging?'SWING / STICK':'STEER / DRIVE';
+  ui.joystick.setAttribute('aria-label',digging?'Excavator left joystick: move left or right to swing; up to extend stick; down to retract stick':'Steer left or right, drag upward to accelerate, downward to reverse');
+  if(!selected){releaseHydraulics();return;}
   const p=excavationSpot(active()),above=p.y-groundY(p.x,p.z);
   ui.excavatorStatus.textContent=state.bucketLoaded
-    ? canDumpBucket(active())?'READY TO DUMP — PRESS WORK':'BUCKET FULL — RAISE, SWING AWAY & OPEN'
-    : bucketTouchesSoil(active())&&canExcavate(active())?'BUCKET ON SOIL — PRESS WORK'
+    ? canDumpBucket(active())?'READY TO DUMP — TAP WORK':'BUCKET FULL — RAISE, SWING AWAY & OPEN'
+    : bucketTouchesSoil(active())&&canExcavate(active())?'BUCKET ON SOIL — TAP WORK'
     : 'LOWER BUCKET ON EAST SHOULDER · '+Math.max(0,Math.round(above*10)/10)+' M ABOVE GROUND';
 }
 function updateHydraulics(dt){
   if(!state.started||active().id!=='excavator')return;
-  const axes={boom:0,stick:0,bucket:0,swing:0};
-  for(const value of hydraulicPointers.values())axes[value.axis]+=value.dir;
+  const axes={...hydraulicAxes};
   const k=input.keys;
   axes.boom+=(k.has('g')?1:0)-(k.has('t')?1:0);
   axes.stick+=(k.has('n')?1:0)-(k.has('y')?1:0);
@@ -667,7 +673,9 @@ function renderFleet(){
 }
 function selectVehicle(index){
   if(!state.started||state.working)return;
+  resetTouchInputs();
   state.selected=clamp(index,0,units.length-1);
+  if(active().id==='excavator')state.excavatorMode='dig';
   resetCameraBehind();
   beep(510,.08);
   renderFleet();updateExcavatorPanel();updateAction();
@@ -892,18 +900,30 @@ function resetTouchInputs(){
   joyId=null;input.forward=0;input.steer=0;input.pedalForward=0;input.pedalReverse=0;
   ui.joystickThumb.style.transform='translate(0,0)';
   ui.forwardButton.classList.remove('pressed');ui.reverseButton.classList.remove('pressed');
+  releaseHydraulics();
+}
+function stickVector(e,element){
+  const rect=element.getBoundingClientRect();
+  const limit=rect.width*.32,cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+  let dx=e.clientX-cx,dy=e.clientY-cy;
+  const len=Math.hypot(dx,dy);
+  if(len>limit){dx*=limit/len;dy*=limit/len;}
+  const x=Math.abs(dx/limit)<.12?0:dx/limit;
+  const y=Math.abs(dy/limit)<.12?0:dy/limit;
+  return {dx,dy,x,y};
 }
 function joystickMove(e){
   if(e.pointerId!==joyId)return;
-  const bounds=ui.joystick.getBoundingClientRect();
-  const cx=bounds.left+bounds.width/2,cy=bounds.top+bounds.height/2;
-  let dx=e.clientX-cx,dy=e.clientY-cy;
-  const limit=bounds.width*.32,len=Math.hypot(dx,dy);
-  if(len>limit){dx*=limit/len;dy*=limit/len;}
-  const deadzone=.13;
-  input.steer=Math.abs(dx/limit)<deadzone?0:dx/limit;
-  input.forward=Math.abs(dy/limit)<deadzone?0:-dy/limit;
-  ui.joystickThumb.style.transform=`translate(${dx}px,${dy}px)`;
+  const p=stickVector(e,ui.joystick);
+  if(active().id==='excavator'&&state.excavatorMode==='dig'){
+    hydraulicAxes.swing=p.x;
+    hydraulicAxes.stick=p.y; // ISO left: up = stick out, down = stick in.
+    input.steer=0;input.forward=0;
+  }else{
+    input.steer=p.x;input.forward=-p.y;
+    hydraulicAxes.swing=0;hydraulicAxes.stick=0;
+  }
+  ui.joystickThumb.style.transform=`translate(${p.dx}px,${p.dy}px)`;
 }
 ui.joystick.addEventListener('pointerdown',e=>{
   if(!state.started||joyId!==null)return;
@@ -912,9 +932,32 @@ ui.joystick.addEventListener('pointerdown',e=>{
 ui.joystick.addEventListener('pointermove',joystickMove);
 function joystickEnd(e){
   if(e.pointerId!==joyId)return;
-  joyId=null;input.steer=0;input.forward=0;ui.joystickThumb.style.transform='translate(0,0)';
+  joyId=null;input.steer=0;input.forward=0;
+  hydraulicAxes.swing=0;hydraulicAxes.stick=0;
+  ui.joystickThumb.style.transform='translate(0,0)';
 }
 for(const event of ['pointerup','pointercancel','lostpointercapture'])ui.joystick.addEventListener(event,joystickEnd);
+// ISO right: left/right curl/open bucket; up/down raise/lower boom.
+function rightJoystickMove(e){
+  if(e.pointerId!==hydraulicRightId)return;
+  const p=stickVector(e,ui.excavatorRightJoystick);
+  hydraulicAxes.bucket=p.x;
+  hydraulicAxes.boom=p.y;
+  ui.excavatorRightThumb.style.transform=`translate(${p.dx}px,${p.dy}px)`;
+}
+ui.excavatorRightJoystick.addEventListener('pointerdown',e=>{
+  if(!state.started||active().id!=='excavator'||state.excavatorMode!=='dig'||hydraulicRightId!==null)return;
+  e.preventDefault();hydraulicRightId=e.pointerId;
+  ui.excavatorRightJoystick.setPointerCapture(e.pointerId);rightJoystickMove(e);
+});
+ui.excavatorRightJoystick.addEventListener('pointermove',rightJoystickMove);
+function rightJoystickEnd(e){
+  if(e.pointerId!==hydraulicRightId)return;
+  hydraulicRightId=null;hydraulicAxes.bucket=0;hydraulicAxes.boom=0;
+  ui.excavatorRightThumb.style.transform='translate(0,0)';
+}
+for(const event of ['pointerup','pointercancel','lostpointercapture'])
+  ui.excavatorRightJoystick.addEventListener(event,rightJoystickEnd);
 function bindPedal(el,key){
   let pointer=null;
   el.addEventListener('pointerdown',e=>{

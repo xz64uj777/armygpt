@@ -82,3 +82,7 @@ The game offers onscreen analog steering, **hold DRIVE** and **hold REVERSE** pe
 
 ## E390 manual hydraulics
 Select E390 EXCAVATOR from ASSETS. On phones, hold the individual UP/DOWN boom, OUT/IN stick, CURL/OPEN bucket, or LEFT/RIGHT swing controls. Desktop: T/G boom, Y/N stick, U/J bucket, Q/E turret; Space performs the scoop/dump action. Bucket teeth must contact soil on the east shoulder near the trench marker. SCOOP loads and deforms the terrain; raise/swing at least 5 m away and open the bucket to DUMP. Three completed scoop-and-dump cycles finish the required drainage trench. RESET ARM restores a useful starting pose. Additional scoops are available in freeplay.
+
+
+## E390 ISO dual joysticks (phone)
+Select the excavator in ASSETS. **DIG** is the default mode: the left on-screen joystick moves the turret left/right and stick out/in; the right stick curls/opens the bucket left/right and raises/lowers the boom up/down. Both are proportional, spring-to-center and multi-touch. Tap **DRIVE** to restore the standard steering joystick and drive/reverse pedals; tap **DIG** to resume operating the arm. SCOOP and DUMP still use the WORK action once the bucket is positioned. Desktop T/G, Y/N, U/J, Q/E keyboard hydraulics remain unchanged. RESET restores arm geometry.

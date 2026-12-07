@@ -114,3 +114,45 @@
 @media(min-width:861px) and (pointer:fine){.excavator-panel{left:50%;top:auto;bottom:158px}}
 @media(max-width:550px){.excavator-panel{top:clamp(193px,30vh,254px);padding:7px}.hydraulic-control{min-height:29px;font-size:10px}.hydraulic-heading{margin-bottom:5px}.hydraulic-status{font-size:8px;margin-top:5px}}
 @media(max-height:610px) and (orientation:landscape){.excavator-panel{top:56px;left:50%;width:min(322px,calc(100vw - 335px));min-width:235px;padding:6px}.hydraulic-control{min-height:26px}.hydraulic-heading{font-size:9px}.hydraulic-status{margin-top:4px;font-size:8px}}
+
+
+/* IRON PASS v14 — dual analogue excavator controls (ISO pattern). */
+.excavator-panel{padding:8px 10px;max-width:calc(100vw - 20px);width:min(400px,calc(100vw - 20px))}
+.hydraulic-heading{margin-bottom:6px;gap:7px}
+.hydraulic-heading button{min-height:38px;touch-action:manipulation;white-space:nowrap}
+.excavator-mode{display:flex;gap:4px;margin-left:auto}
+.excavator-mode button{min-width:59px;background:#1c3c47;color:#cbd5d1;border:1px solid #57727a;border-radius:7px;font-weight:700}
+.excavator-mode button[aria-pressed="true"]{background:#d99a4d;color:#14242a;border-color:#ffc57f}
+.hydraulic-guide{font:9px/1.4 'DM Mono',monospace;color:#bbd0d1;text-align:center;min-height:14px}
+.excavator-right-stick{display:none;flex-direction:column;align-items:center;gap:5px;pointer-events:none}
+.touch-controls.excavator-dig .excavator-right-stick{display:flex}
+.touch-controls.excavator-dig .pedal-controls{display:none!important}
+.touch-controls.excavator-dig .excavator-right-stick .joystick-base{pointer-events:auto;touch-action:none}
+.excavator-panel .hydraulic-status{margin-top:6px}
+@media(max-width:860px), (hover:none) and (pointer:coarse){
+  .excavator-panel{top:clamp(205px,30vh,270px);padding:7px 9px}
+  .hydraulic-guide{font-size:8px}
+  .hydraulic-heading button{min-height:41px}
+  .touch-controls.excavator-dig .touch-right{gap:6px}
+  .touch-controls.excavator-dig .joystick-base{width:101px;height:101px}
+  .touch-controls.excavator-dig .joystick-base:before{width:56px;height:56px}
+  .touch-controls.excavator-dig .touch-left .joystick-base{width:101px;height:101px}
+  .touch-controls.excavator-dig .touch-caption{font-size:8px;letter-spacing:0}
+}
+@media(max-width:390px){
+  .touch-controls.excavator-dig .joystick-base{width:90px;height:90px}
+  .touch-controls.excavator-dig .touch-left .joystick-base{width:90px;height:90px}
+  .touch-controls.excavator-dig .touch-right{gap:4px}
+  .touch-controls.excavator-dig .round-control{width:47px;height:47px}
+  .touch-controls.excavator-dig .round-control.primary{width:56px;height:56px}
+  .hydraulic-heading strong{font-size:9px}
+  .hydraulic-guide{font-size:7.5px}
+}
+@media(max-height:610px) and (orientation:landscape) and ((pointer:coarse) or (max-width:860px)){
+  .excavator-panel{top:52px;width:min(350px,calc(100vw - 335px));padding:5px}
+  .hydraulic-heading button{min-height:32px}
+  .hydraulic-heading{margin-bottom:3px;font-size:9px}
+  .hydraulic-guide{font-size:7px}
+  .excavator-panel .hydraulic-status{font-size:7px;margin-top:3px}
+  .touch-controls.excavator-dig .joystick-base,.touch-controls.excavator-dig .touch-left .joystick-base{width:81px;height:81px}
+}
